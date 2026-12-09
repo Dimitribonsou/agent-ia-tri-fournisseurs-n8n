@@ -1,0 +1,1 @@
+Voici un e-mail reçu. Expéditeur : {{ $json.expediteur }}. Objet : {{ $json.objet }}. Corps : {{ $json.corps }}. Prépare ta proposition pour Nadia.

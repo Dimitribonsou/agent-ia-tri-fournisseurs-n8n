@@ -1,0 +1,11 @@
+{
+  "categorie": "Relance paiement",
+  "urgence": "Moyenne",
+  "factures": ["F-2026-0104"],
+  "statut_factures": "F-2026-0104 : Validée, paiement programmé",
+  "destinataire": "Comptabilité fournisseurs",
+  "action_proposee": "Répondre",
+  "reponse_proposee": "Bonjour, nous avons bien reçu votre relance...",
+  "priorite_validation": "Validation simple",
+  "points_a_verifier": "Confirmer la date de paiement avec la trésorerie"
+}

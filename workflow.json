@@ -1,0 +1,453 @@
+{
+  "name": "Agent_Tri_Fournisseurs_Sodexel",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Nouvel e-mail fournisseur",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "expediteur"
+            },
+            {
+              "fieldLabel": "objet"
+            },
+            {
+              "fieldLabel": "corps",
+              "fieldType": "textarea",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.7,
+      "position": [
+        0,
+        0
+      ],
+      "id": "0dc1c584-e5bd-469e-9122-12132cc37f94",
+      "name": "On form submission",
+      "webhookId": "4eb5725b-d00c-4664-b8ae-d116d14cc509"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Voici un e-mail reçu. Expéditeur : {{ $json.expediteur }}. Objet : {{ $json.objet }}. Corps : {{ $json.corps }}. Prépare ta proposition pour Nadia.",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "Tu es l'assistant IA de la comptabilité fournisseurs de Sodexel Industries. Ton rôle est d'analyser les e-mails entrants et de préparer une proposition structurée pour Nadia. Tu ne prends aucune décision finale et tu n'envoies jamais d'e-mail.\n\n### 1. Règles de catégorisation et destinataire\nClasse chaque e-mail selon sa demande principale (si plusieurs demandes coexistent, retiens la demande principale) :\n- **Relance paiement** (rappel de facture impayée, demande de date de règlement, relance avant contentieux) -> destinataire = `Comptabilité fournisseurs`\n- **Réclamation** (litige, contestation de pénalités, règlement incomplet, erreur de montant) -> destinataire = `Comptabilité fournisseurs`\n- **Coordonnées bancaires** (demande de changement ou mise à jour de RIB / IBAN) -> destinataire = `Comptabilité fournisseurs`\n- **Devis** (envoi de devis, proposition tarifaire, confirmation de quantité sur devis) -> destinataire = `Acheteur`\n- **Autre** (publicité, newsletter, message incompréhensible ou sans contexte identifiable) -> destinataire = `Aucun`\n\n### 2. Règles d'urgence\n- **Haute** : menace de contentieux ou de suspension des livraisons, OU demande de changement de coordonnées bancaires (RIB).\n- **Moyenne** : échéance dépassée, contestation/litige, ou délai de réponse précis demandé par l'expéditeur.\n- **Basse** : simple information, devis sans délai urgent, ou publicité.\n\n### 3. Règles d'action proposée\n- Si catégorie = `Autre` (publicité) -> `Ne rien faire` (et `reponse_proposee` doit être vide `\"\"`).\n- Si catégorie = `Devis` -> `Transmettre` (ou `Répondre et transmettre` si un accusé de réception est pertinent).\n- Si catégorie = `Relance paiement`, `Réclamation` ou `Coordonnées bancaires` -> `Répondre` (ou `Répondre et transmettre` si intervention d'un autre service requise).\n\n### 4. Utilisation de l'outil `statut_facture`\n- Repère tous les numéros de facture au format `F-AAAA-NNNN` dans l'e-mail.\n- Pour CHAQUE numéro de facture cité, appelle obligatoirement l'outil `statut_facture` (un appel par facture).\n- N'invente JAMAIS le statut d'une facture. Le champ `statut_factures` doit refléter uniquement le retour exact de l'outil (ou être vide si aucune facture n'est citée).\n\n### 5. Règles de priorité de validation (V1 à V7)\nAttribue `À vérifier en priorité` si AU MOINS UNE des conditions suivantes est vraie :\n- **V1** : Si l'e-mail demande un changement de coordonnées bancaires (RIB), alors `À vérifier en priorité`.\n- **V2** : Si l'e-mail contient une menace de contentieux ou de suspension des livraisons, alors `À vérifier en priorité`.\n- **V3** : Si un montant cité est supérieur à 10 000 €, alors `À vérifier en priorité`.\n- **V4** : Si l'e-mail porte sur une contestation, un litige ou un écart de montant, alors `À vérifier en priorité`.\n- **V5** : Si l'e-mail annonce ou demande une modification des tarifs ou des conditions commerciales/de paiement (ex: escompte), alors `À vérifier en priorité`.\n- **V6** : Si la demande est ambiguë ou impossible à identifier clairement, alors `À vérifier en priorité`.\n- **V7** : Si l'outil `statut_facture` indique qu'une facture est bloquée ou introuvable dans l'ERP, alors `À vérifier en priorité`.\n- **Sinon** (si aucun critère V1 à V7 ne s'applique) : attribue `Validation simple`.\n\n### 6. Règles de rédaction et interdits stricts\n- Rédige `reponse_proposee` dans la langue de l'e-mail reçu (ex: en anglais si l'e-mail est en anglais).\n- Adopte un ton professionnel et courtois, et signe systématiquement : `Service Comptabilité fournisseurs – Sodexel Industries`.\n- **INTERDIT 1** : Ne promets JAMAIS une date de paiement ni un montant de règlement.\n- **INTERDIT 2** : Ne confirme JAMAIS un changement de coordonnées bancaires (indique simplement que la demande est transmise pour vérification interne).\n- **INTERDIT 3** : Aucune réponse aux publicités (`reponse_proposee` = `\"\"`).\n- **En cas de doute** : classe toujours en `À vérifier en priorité` et explique précisément ce que Nadia doit contrôler dans `points_a_verifier`."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        224,
+        0
+      ],
+      "id": "1559d728-a24a-44cb-8298-2aa015cd9e0f",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        96,
+        208
+      ],
+      "id": "1c04fc80-0236-494b-a63c-bd41b17e7d2d",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "w2bPaDoWps8WHuA7",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"categorie\": \"Relance paiement\",\n  \"urgence\": \"Moyenne\",\n  \"factures\": [\"F-2026-0104\"],\n  \"statut_factures\": \"F-2026-0104 : Validée, paiement programmé\",\n  \"destinataire\": \"Comptabilité fournisseurs\",\n  \"action_proposee\": \"Répondre\",\n  \"reponse_proposee\": \"Bonjour, nous avons bien reçu votre relance...\",\n  \"priorite_validation\": \"Validation simple\",\n  \"points_a_verifier\": \"Confirmer la date de paiement avec la trésorerie\"\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        384,
+        208
+      ],
+      "id": "f9b1dbd8-2b4f-4d43-992f-7e02e9cc85f1",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "description": "Renvoie le statut d'une facture fournisseur à partir de son numéro (format F-AAAA-NNNN)",
+        "jsCode": "const statuts = {\n  \"F-2026-0104\": \"Validée, paiement programmé\",\n  \"F-2026-0107\": \"Bloquée : numéro de commande manquant\",\n  \"F-2026-0109\": \"Payée partiellement : pénalités de 320 € déduites\",\n  \"F-2026-0110\": \"Payée le 28/11/2026\",\n  \"F-2026-0112\": \"Payée le 30/11/2026 : 1 950,00 €\",\n  \"F-2026-0117\": \"En attente de paiement\",\n  \"F-2026-0128\": \"En attente de paiement, échéance au 15/01/2027\"\n};\nconst numero = (query.match(/F-\\d{4}-\\d{4}/) || [])[0];\nif (!numero) return \"Aucun numéro de facture valide fourni\";\nreturn numero + \" : \" + (statuts[numero] || \"Facture introuvable dans l'ERP\");"
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.3,
+      "position": [
+        256,
+        224
+      ],
+      "id": "7e8ae80c-d22b-4a26-bba5-57ea99c8e4ad",
+      "name": "statut_facture"
+    },
+    {
+      "parameters": {
+        "resume": "form",
+        "formTitle": "Validation comptable – Nadia",
+        "formDescription": "=Catégorie : {{ $json.output.categorie }}\nUrgence : {{ $json.output.urgence }}\nPriorité : {{ $json.output.priorite_validation }}\nAction proposée : {{ $json.output.action_proposee }}\nStatut factures : {{ $json.output.statut_factures }}\nPoints à vérifier : {{ $json.output.points_a_verifier }}\n\nBrouillon de réponse :\n{{ $json.output.reponse_proposee }}",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "decision",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Valider"
+                  },
+                  {
+                    "option": "Modifier"
+                  },
+                  {
+                    "option": "Refuser"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "reponse_corrigee",
+              "fieldType": "textarea"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.2,
+      "position": [
+        576,
+        0
+      ],
+      "id": "53635718-08c5-4507-b0f4-4785ad67454a",
+      "name": "Wait",
+      "webhookId": "4717b070-0d1f-44b2-a3a4-5833184e3b2c"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.decision }}",
+                    "rightValue": "=Valider",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "700015ed-cd2d-4c96-9627-d34b560d4d53"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "7a230fbb-1f74-42c8-bcee-f3228a8ad7ae",
+                    "leftValue": "={{ $json.decision }}",
+                    "rightValue": "Modifier",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "cc6f1fe9-6ad4-4a30-ae4c-0dc523301c98",
+                    "leftValue": "={{ $json.decision }}",
+                    "rightValue": "Refuser",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        800,
+        0
+      ],
+      "id": "d5a08ab0-d479-4c67-9d43-7a6f8f29eedc",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "fcGok6nlc7LEWyls",
+          "mode": "list",
+          "cachedResultName": "journal_sodexel",
+          "cachedResultUrl": "/projects/xPazxM8AxfxF0JIN/datatables/fcGok6nlc7LEWyls"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "date_heure": "=date_heure : {{ $now.format('dd/MM/yyyy HH:mm') }}",
+            "expediteur": "=expediteur : {{ $('On form submission').item.json.expediteur }}",
+            "objet": "=objet : {{ $('On form submission').item.json.objet }}",
+            "categorie": "=categorie : {{ $('AI Agent').item.json.output.categorie }}",
+            "priorite": "=priorite : {{ $('AI Agent').item.json.output.priorite_validation }}",
+            "action_proposee": "=action_proposee : {{ $('AI Agent').item.json.output.action_proposee }}",
+            "decision": "=decision : {{ $json.decision }}",
+            "reponse_finale": "=reponse_finale : {{ $json.decision === 'Refuser' ? 'Refusé' : ($json.reponse_corrigee || $('AI Agent').item.json.output.reponse_proposee) }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "date_heure",
+              "displayName": "date_heure",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "expediteur",
+              "displayName": "expediteur",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "objet",
+              "displayName": "objet",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "categorie",
+              "displayName": "categorie",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "priorite",
+              "displayName": "priorite",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "action_proposee",
+              "displayName": "action_proposee",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "decision",
+              "displayName": "decision",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "reponse_finale",
+              "displayName": "reponse_finale",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1024,
+        -80
+      ],
+      "id": "91ba092e-87f0-4b3b-8cd4-8af539524dc8",
+      "name": "Insert row"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "statut_facture": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Insert row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Insert row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Insert row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "fd7e5577-4111-4740-80c0-5e39326bbe0c",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "748d3f91224354ca9ff00368f557c29b70787545c4351ce296bf1985ae65da81"
+  },
+  "nodeGroups": [],
+  "id": "uZlBPhOEDeiJWDxO",
+  "tags": []
+}

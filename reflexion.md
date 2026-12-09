@@ -1,0 +1,19 @@
+# Prise de recul – Projet 6 : Agent IA de tri des courriers fournisseurs (n8n)
+
+## 1. Pourquoi cet agent est-il de niveau 3 et non de niveau 4 ?
+Un agent de **niveau 3** (*Human-in-the-loop* / assistant supervisé) dispose d'une autonomie de raisonnement et d'action sur la préparation du travail — il analyse le langage naturel, décide seul d'appeler un outil externe (`statut_facture`) et structure une proposition complète — mais **il ne déclenche aucune action irréversible sans validation humaine préalable**.
+À l'inverse, un agent de **niveau 4** agirait en autonomie complète de bout en bout (envoi direct des réponses aux fournisseurs, mise à jour automatique des RIB ou déclenchement des paiements dans l'ERP) avec un simple contrôle humain *a posteriori* ou sur exception. Ici, le nœud `Wait` bloque obligatoirement l'exécution tant que Nadia n'a pas validé, modifié ou refusé la proposition.
+
+## 2. Apport de l'outil `statut_facture` dans l'e-mail E07 (et risque sans outil)
+* **Ce que l'outil apporte :** Dans E07 (*Métal Center*), l'agent interroge l'ERP pour deux factures distinctes. Il découvre que `F-2026-0117` est simplement *« En attente de paiement »*, mais surtout que `F-2026-0107` est *« Bloquée : numéro de commande manquant »*. Cela permet d'expliquer concrètement la cause du blocage au fournisseur et de déclencher la règle de priorité V7.
+* **Ce qui se passerait sans outil :** Le modèle de langage n'ayant accès qu'au texte de l'e-mail, il ignorerait l'état réel des factures. Soit il répondrait de manière vague et inefficace, soit il risquerait d'**halluciner** un statut de paiement (« votre facture est en cours de règlement »), ce qui aggraverait le litige face à une menace de contentieux sous 8 jours.
+
+## 3. Différence entre ce workflow n8n et un robot RPA classique (PAD) – Critères de choix
+* **Différence fondamentale :** Un robot RPA classique (comme Power Automate Desktop) exécute une séquence **déterministe et rigide** basée sur des règles fixes (sélecteurs UI, coordonnées, conditions `Si/Alors` strictes). Le workflow n8n intègre un **agent IA probabiliste** capable d'interpréter des textes non structurés, de gérer des langues différentes (E05 en anglais) et de choisir dynamiquement combien de fois appeler un outil selon le contenu du message.
+* **Quand choisir l'un ou l'autre :**
+  * **RPA classique (PAD) :** À privilégier pour des tâches répétitives, structurées et sans ambiguïté sur des logiciels dépourvus d'API (ex. : saisie en masse de factures déjà extraites dans un logiciel comptable hérité).
+  * **Workflow / Agent IA (n8n) :** À privilégier lorsque l'entrée est non structurée (e-mails libres, réclamations), nécessite une compréhension sémantique ou une orchestration via API/Webhooks, tout en conservant une validation humaine sur les décisions sensibles.
+
+## 4. Risques liés à l'envoi des e-mails au LLM et au stockage de la clé API
+* **Confidentialité et fuite de données (RGPD / secret des affaires) :** Les e-mails fournisseurs contiennent des données sensibles (noms, coordonnées bancaires/IBAN, montants de contrats, litiges commerciaux). Envoyer ces données vers une API cloud externe expose l'entreprise à un risque de fuite ou d'exploitation des données si les conditions d'utilisation du fournisseur (ex. : niveau gratuit Google AI Studio) autorisent la revue humaine ou l'entraînement sur les requêtes.
+* **Sécurité et exposition de la clé API :** Une clé API stockée en clair dans un fichier exporté (`workflow.json`), un dépôt Git ou un document rendu permet à un tiers d'usurper l'accès, d'épuiser les quotas ou de générer une facturation frauduleuse. Il faut impérativement utiliser le gestionnaire de *Credentials* chiffré de n8n, restreindre les permissions de la clé et vérifier l'absence de secrets avant tout partage.
